@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bottle Fill Control</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="styles.css">
+<style>:root{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<div class="gauge" aria-hidden="true"><div class="gauge-tube"><div class="gauge-fill"></div><div class="gauge-target"><span>−15 mm</span></div></div></div><div class="bar"><div class="wrap"><b><a href="index.html">Bottle Fill Control</a></b><nav aria-label="Pages"><a href="index.html" class="on">Home</a><a href="system.html">System</a><a href="control.html">Control</a><a href="results.html">Results</a><a href="plan.html">Plan</a><a href="team.html">Team</a><a class="report" href="index.html#report">Report</a></nav></div><div class="navprog" aria-hidden="true"></div></div><main><header class="band water hero" id="top"><div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <p class="tag" style="color:var(--on-water-muted)">ECE 155 Systems and Control · Team 4 · Fall 2026</p>
+        <h1>Automatic water-level control for bottle filling</h1>
+        <p class="lede">A station that fills an opaque bottle to 15 mm below its rim with no setup. A time-of-flight sensor measures the water, an Arduino computes the error, and a pump closes the loop.</p>
+        <p class="names">Ian Toyota · Laura Lopez Reyna · Eunice Park<br>Harvard SEAS</p>
+      </div>
+      <figure class="hero-photo">
+        <div class="frame"><img src="img/tower.jpg" alt="Painted blue plywood tower with the sensor mounted at the top and a paper cup standing at the bottom" width="1100" height="825"></div>
+        <figcaption>The station: sensor at the top, container below.</figcaption>
+      </figure>
+    </div>
+    <div class="docs" id="report">
+      <div class="doc ph"><div class="tag">Final report (PDF)</div><b>Report link goes here</b><span>Placeholder. Due December 12.</span></div>
+      <div class="doc ph"><div class="tag">Demo video</div><b>Final demonstration</b><span>Placeholder. Add after Demo Day on December 8.</span></div>
+      <a class="doc" href="https://drive.google.com/drive/folders/1FQVCYc2GmhCvwGZbtemG6cBH8VZTVXrM?usp=drive_link" target="_blank" rel="noopener"><div class="tag">Project files</div><b>Photos, data and videos</b><span>Shared Google Drive folder</span></a>
+    </div>
+    <div class="readouts">
+      <div class="readout"><div class="v">±12.7 mm</div><div class="k">Accuracy target, ±0.5 in</div></div>
+      <div class="readout"><div class="v">15 mm</div><div class="k">Target level below the rim</div></div>
+      <div class="readout"><div class="v">3 mm</div><div class="k">Final error in both final-controller runs</div></div>
+      <div class="readout"><div class="v">80 s</div><div class="k">Empty bottle to done. 55 s from half full</div></div>
+      <div class="readout"><div class="v">15 Hz</div><div class="k">Sensor frame rate</div></div>
+    </div>
+    <p class="hero-status">Status as of December 6. The final controller is working. More repeat runs are planned for December 7.</p>
+  </div><div class="wave" aria-hidden="true"><svg class="back" viewBox="0 0 2400 80" preserveAspectRatio="none"><path d="M0 40 C100 10 200 10 300 40 S500 70 600 40 C700 10 800 10 900 40 S1100 70 1200 40 C1300 10 1400 10 1500 40 S1700 70 1800 40 C1900 10 2000 10 2100 40 S2300 70 2400 40 V80 H0 Z"/></svg><svg class="front" viewBox="0 0 2400 80" preserveAspectRatio="none"><path d="M0 40 C100 10 200 10 300 40 S500 70 600 40 C700 10 800 10 900 40 S1100 70 1200 40 C1300 10 1400 10 1500 40 S1700 70 1800 40 C1900 10 2000 10 2100 40 S2300 70 2400 40 V80 H0 Z"/></svg></div></header><section class="band " id="headline"><div class="wrap"><div class="sec"><div class="sec-head"><p class="tag">Headline result</p><h2>Within 3 mm of the target, twice</h2></div><div class="sec-body rise"><p class="big">Bottle 2 filled from empty in 80 s and from half full in 55 s, with no button press.</p><p>The calm final level was 3 mm from the target in both runs, about 12 to 18 mm below the rim. The success criterion was a final level within ±12.7 mm (0.5 in) of the target with no water above the rim.</p></div></div><div class="wide rise"><figure><div class="plate narrow"><img src="img/fill-response.png" alt="Two fills from the final controller. Both start with the pump at 0.60 duty, slow to 0.32 near the top, pause twice for a calm check, and end within 3 millimetres of the target line." width="1800" height="1336" loading="lazy"></div><figcaption><b>Final controller, two fills.</b> Level is water below the rim, with up meaning fuller. The dot marks DONE and the blue bands mark the calm checks, when the pump is paused. The raw reading is noisy at about ±5 mm, which is why the stop decisions use calm readings.</figcaption></figure><div class="stat3"><div><div class="v">t13 · 80 s</div><p>From empty. Calm level 3.0 mm over the target, 12.0 mm below the rim.</p></div><div><div class="v">t14 · 55 s</div><p>From half full. Calm level 3.0 mm short of the target, 18.0 mm below the rim.</p></div><div><div class="v">2 pauses</div><p>Each fill pauses twice for a calm check. The first stop is at 12 mm short.</p></div></div><a class="linkrow" href="results.html">All results →</a></div></div></section><section class="band deep" id="try"><div class="wrap"><div class="sec"><div class="sec-head"><p class="tag">Interactive</p><h2>Try the controller</h2></div><div class="sec-body rise"><p>This is a simplified simulation built from our measured numbers: the pump flow map and dead band, the tube delay, bottle 2's 5.7 mL per mm, and a sensor that reads too deep while the jet churns the surface. Each run draws a new amount of churn, as on the real rig.</p><p>Run algorithm A and algorithm C a few times each. A trusts the live reading, so where it finishes depends on the churn. C pauses, measures the bias and corrects for it.</p></div></div><div class="wide rise"><div class="sim" id="sim" data-mode="idle">
+  <div class="sim-stage">
+    <canvas class="sim-bottle" role="img" aria-label="Animated bottle showing the true water level, the target line and the sensor reading"></canvas>
+    <div class="ring-wrap"><div class="ring" aria-hidden="true"></div><span>Status ring</span></div>
+  </div>
+  <div class="sim-panel">
+    <div class="sim-opts">
+      <div class="opt"><span class="tag">End of fill</span><div class="seg" data-key="alg" role="group" aria-label="End-of-fill algorithm"><button type="button" data-v="C" aria-pressed="true">C · calm check</button><button type="button" data-v="A" aria-pressed="false">A · live target</button></div></div>
+      <div class="opt"><span class="tag">Start</span><div class="seg" data-key="start" role="group" aria-label="Starting level"><button type="button" data-v="empty" aria-pressed="true">Empty</button><button type="button" data-v="half" aria-pressed="false">Half full</button></div></div>
+      <div class="opt"><span class="tag">Speed</span><div class="seg" data-key="speed" role="group" aria-label="Simulation speed"><button type="button" data-v="1" aria-pressed="false">1×</button><button type="button" data-v="4" aria-pressed="true">4×</button><button type="button" data-v="10" aria-pressed="false">10×</button></div></div>
+    </div>
+    <div class="sim-actions"><button type="button" class="btn" id="simGo">Start fill</button><button type="button" class="btn ghost" id="simReset">Reset</button></div>
+    <dl class="sim-read">
+      <div><dt>Time</dt><dd id="simT">0.0 s</dd></div>
+      <div><dt>State</dt><dd id="simSt">Idle</dd></div>
+      <div><dt>Pump duty u</dt><dd id="simU">0.00</dd></div>
+      <div><dt>True level below rim</dt><dd id="simB">205.0 mm</dd></div>
+      <div><dt>Sensor reads</dt><dd id="simR">—</dd></div>
+      <div><dt>Error e</dt><dd id="simE">—</dd></div>
+    </dl>
+    <canvas class="sim-trace" aria-hidden="true"></canvas>
+    <p class="sim-legend"><span class="k k-true"></span>True level <span class="k k-read"></span>Sensor reading <span class="k k-tgt"></span>Target <span class="k k-u"></span>Duty u</p>
+    <p class="sim-msg" aria-live="polite">Press Start fill to run the controller on bottle 2.</p>
+    <h4>Your runs <small>+ short, − over</small></h4>
+    <ol class="sim-hist"><li class="empty">No runs yet. Try A and C a few times each and compare where they finish.</li></ol>
+  </div>
+</div></div><p class="fignote" style="margin-top:1.6rem">The blue water is the true level, which the real station cannot see. The orange line is what the sensor reports. Simulation only; the logged runs are on the <a href="results.html">results page</a>.</p></div></section><section class="band alt" id="overview"><div class="wrap"><div class="sec"><div class="sec-head"><p class="tag">Overview</p><h2>Why a bottle needs feedback</h2></div><div class="sec-body rise"><p class="big">The volume you need depends on the bottle. The water height you want does not.</p><p>A user places a bottle under a fixed spout. The station detects it, measures the rim, and sets a target 15 mm below it. It pumps until the surface reaches the target, then pauses to confirm the level on a calm reading before it finishes.</p><p>The water a bottle needs depends on its unknown shape and starting level. A timed pour cannot know either, so the station measures the actual water height and feeds it back to the pump. A 12-pixel LED ring shows a red-to-green fill arc, blue during the calm check, solid green when done, and flashing red on a fault.</p></div></div><div class="wide rise"><div class="three"><div><div class="n">1/A</div><h4>A changing plant</h4><p>The level is an integrator whose gain is one over the bottle cross-section, so every bottle responds differently.</p></div><div><div class="n">u₀ = 0.20</div><h4>A pump with a dead band</h4><p>At a duty of 0.10 the motor spins but no water comes out. The controller has to start above the dead band.</p></div><div><div class="n">+25–40 mm</div><h4>A sensor that reads deep</h4><p>While the pump runs, the jet churns the surface and the sensor reads too deep. At 0.80 duty the error was 25 to 40 mm.</p></div></div></div></div></section><section class="band " id="explore"><div class="wrap"><div class="sec"><div class="sec-head"><p class="tag">The rest of the site</p><h2>Where to look next</h2></div><div class="sec-body rise"><p>Each page covers one part of the project. The report PDF has the full technical detail once it is posted.</p></div></div><div class="wide rise"><div class="explore"><a href="index.html#try"><h3>Simulator</h3><p>Fill a virtual bottle with algorithm A or C and watch the sensor bias at work.</p><span class="go">↑</span></a><a href="system.html"><h3>System</h3><p>The feedback loop, the wiring, and the tower and electronics that carry them.</p><span class="go">→</span></a><a href="control.html"><h3>Control</h3><p>The plant model, the control law, the end-of-fill routine and the safety rules.</p><span class="go">→</span></a><a href="results.html"><h3>Results</h3><p>The final fills, the comparison of three algorithms, and what we measured about the pump and sensor.</p><span class="go">→</span></a><a href="plan.html"><h3>Plan</h3><p>Limits and risks, and the schedule through December 12.</p><span class="go">→</span></a><a href="team.html"><h3>Team</h3><p>Who built what, and the references we used.</p><span class="go">→</span></a></div></div></div></section></main><footer class="band water"><div class="wave flip" aria-hidden="true"><svg class="back" viewBox="0 0 2400 80" preserveAspectRatio="none"><path d="M0 40 C100 10 200 10 300 40 S500 70 600 40 C700 10 800 10 900 40 S1100 70 1200 40 C1300 10 1400 10 1500 40 S1700 70 1800 40 C1900 10 2000 10 2100 40 S2300 70 2400 40 V80 H0 Z"/></svg><svg class="front" viewBox="0 0 2400 80" preserveAspectRatio="none"><path d="M0 40 C100 10 200 10 300 40 S500 70 600 40 C700 10 800 10 900 40 S1100 70 1200 40 C1300 10 1400 10 1500 40 S1700 70 1800 40 C1900 10 2000 10 2100 40 S2300 70 2400 40 V80 H0 Z"/></svg></div><div class="wrap"><p class="big">Fill it to 15 mm below the rim, whatever the bottle.</p><p class="foot-nav"><a href="index.html">Home</a><a href="system.html">System</a><a href="control.html">Control</a><a href="results.html">Results</a><a href="plan.html">Plan</a><a href="team.html">Team</a></p><p>ECE 155 Systems and Control · Harvard John A. Paulson School of Engineering and Applied Sciences · Team 4</p></div></footer>
+<script src="site.js"></script>
+</body>
+</html>
