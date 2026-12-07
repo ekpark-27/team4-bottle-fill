@@ -440,7 +440,25 @@
     requestAnimationFrame(frame);
   }
 
+  /* ---------------------------------------------------------- timeline fill */
+  function timeline() {
+    var ol = document.querySelector('.tl-full');
+    if (!ol) return;
+    var items = ol.querySelectorAll('li');
+    function upd() {
+      var r = ol.getBoundingClientRect(), mid = window.innerHeight * 0.6;
+      ol.style.setProperty('--tlp', clamp((mid - r.top) / r.height, 0, 1).toFixed(4));
+      Array.prototype.forEach.call(items, function (li) {
+        li.classList.toggle('past', li.getBoundingClientRect().top + 24 < mid);
+      });
+    }
+    window.addEventListener('scroll', upd, { passive: true });
+    window.addEventListener('resize', upd);
+    upd();
+  }
+
   bubbles();
+  timeline();
   lightbox();
   pumpExplorer();
   simulator();

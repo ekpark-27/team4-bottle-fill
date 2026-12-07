@@ -404,6 +404,32 @@ body.lb-open { overflow: hidden; }
   .wave svg.back, .pumpx-plot .halo, .pumpx-jet i, .sim[data-mode="fill"] #simGo { animation: none; }
 }
 
+/* ---------------- full timeline ---------------- */
+.tl-full { position: relative; --tlp: 0; max-width: 60rem; }
+.tl-full::after { content: ""; position: absolute; left: 7.5rem; top: 0; width: 2px; height: calc(var(--tlp) * 100%); background: var(--water); transition: height .15s linear; }
+.tl-full li .what { padding-bottom: 2rem; }
+.tl-full .what::before { z-index: 1; transition: background .3s, transform .3s, box-shadow .3s; }
+.tl-full li.past .what::before { background: var(--water); transform: scale(1.25); box-shadow: 0 0 0 4px rgba(23, 96, 127, .18); }
+.tl-full li.gate .what::before { background: var(--target); }
+.tl-full li.gate.past .what::before { box-shadow: 0 0 0 4px rgba(201, 58, 29, .2); }
+.tl-full li.st-next .what::before { background: var(--paper-2); border: 2px solid var(--target); width: 14px; height: 14px; left: -8px; }
+.tl-head { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .45rem; }
+.tl-kind { font-family: var(--font-mono); font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; padding: .15rem .5rem; border: 1px solid var(--line); color: var(--fg2); }
+.tl-milestone .tl-kind, .tl-gate .tl-kind, .tl-demo .tl-kind { border-color: var(--target); color: var(--target); }
+.tl-test .tl-kind { border-color: var(--water); color: var(--water); }
+.tl-st { font-family: var(--font-mono); font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; color: var(--good); }
+.st-next .tl-st { color: var(--warn); }
+.tl-full h4 { font-size: 1.2rem; margin: 0 0 .4rem; }
+.tl-full .when { font-weight: 500; }
+.tl-pic { margin-top: .9rem; max-width: 20rem; }
+.tl-pic .frame { aspect-ratio: 16 / 10; background: #fff; }
+.tl-pic .frame img { object-fit: cover; }
+.tl-break .what { opacity: .75; }
+.tl-demo h4 { font-size: 1.45rem; }
+@media (max-width: 560px) {
+  .tl-full::after { left: 0; }
+}
+
 /* Final-results additions */
 .stat3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 2px solid var(--fg); margin: 2rem 0 0; }
 .stat3 > div { padding: 1.2rem 1.4rem 0 0; }
