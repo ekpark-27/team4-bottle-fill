@@ -437,6 +437,11 @@ body.lb-open { overflow: hidden; }
 .teamshot .frame { aspect-ratio: 4 / 3; max-height: 40rem; }
 .teamshot .frame img { object-position: 50% 45%; }
 
+.hero-photo img { object-position: 50% 50%; }
+@media (max-width: 900px) {
+  .hero-photo img { aspect-ratio: 4 / 5; max-height: 72vh; object-position: 40% 50%; }
+}
+
 /* Final-results additions */
 .stat3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 2px solid var(--fg); margin: 2rem 0 0; }
 .stat3 > div { padding: 1.2rem 1.4rem 0 0; }
