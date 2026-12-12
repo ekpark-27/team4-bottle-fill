@@ -1,0 +1,869 @@
+% ECE 155 Course Project -- Final Report
+% Technical paper in the style of the RSS (IEEEtran) template, carried over from the Milestone 3 report.
+% Compile: pdflatex -> bibtex -> pdflatex x2, or upload the folder to Overleaf.
+% Needs: IEEEtran.cls, references.bib, figures/
+%
+% RED TEXT = placeholder the team still has to fill in or confirm.  Search for "\tbd" to find them all.
+% Delete the \tbd{...} wrapper (keep the text) once an item is done.
+
+\documentclass[conference]{IEEEtran}
+\usepackage{times}
+\usepackage[numbers]{natbib}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{siunitx}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage{dblfloatfix}
+\renewcommand{\topfraction}{0.95}
+\renewcommand{\dbltopfraction}{0.95}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.85}
+\renewcommand{\dblfloatpagefraction}{0.85}
+\setcounter{topnumber}{4}
+\setcounter{dbltopnumber}{4}
+\setcounter{totalnumber}{6}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{8pt plus 2pt minus 2pt}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage[bookmarks=true,colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue]{hyperref}
+
+\sisetup{per-mode=symbol,range-phrase=--,range-units=single}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+% Red placeholder for items the team still has to fill in or confirm.
+\newcommand{\tbd}[1]{\textcolor{red}{\textbf{[#1]}}}
+
+% Shared Google Drive "Attachments" folder (in the Team 4 submission folder): videos, extra photos, raw data, code.
+\newcommand{\attachurl}{https://drive.google.com/drive/folders/1FQVCYc2GmhCvwGZbtemG6cBH8VZTVXrM?usp=drive_link}
+\newcommand{\drivelink}{\href{\attachurl}{Project Attachments}}
+
+\hypersetup{
+   pdfauthor={Ian Toyota, Laura Lopez Reyna, Eunice Park},
+   pdftitle={Automatic Water-Level Control for Bottle Filling},
+   pdfsubject={ECE 155 Course Project, Final Report},
+   pdfkeywords={feedback control; water level; time-of-flight; Arduino},
+}
+
+\begin{document}
+\raggedbottom
+
+\title{Automatic Water-Level Control for Bottle Filling:\\ECE 155 Final Report}
+
+\author{\IEEEauthorblockN{Ian Toyota, Laura Lopez Reyna, and Eunice Park}
+\IEEEauthorblockA{ECE 155: Systems and Control\\
+Harvard John A. Paulson School of Engineering and Applied Sciences\\
+December 2026}}
+
+\maketitle
+
+% =====================================================================
+\begin{abstract}
+Timed pours cannot fill a bottle to a consistent level when its shape and
+starting level are unknown. We built an automatic bottle-filling station that
+regulates the water surface to \SI{15}{\milli\metre} below the rim of an opaque
+bottle, using feedback from a VL53L5CX $8\times8$ time-of-flight sensor, an
+Arduino Uno R4 Minima, and a PWM-driven R385 diaphragm pump. The plant is an
+integrator with a pump dead band (duty 0.20), a 1--2.5~s tube delay, and a
+sensor that reads the water too deep while the pump churns the surface. We
+compared three end-of-fill algorithms, all built on proportional control with
+dead-band compensation and saturation, on a \SI{1250}{\milli\litre} bottle. The
+selected algorithm finishes slowly at a fixed low duty and pauses the pump to
+check the level on a calm reading before it stops. It filled the bottle from empty in 80~s and from half full in 55~s,
+and ended \SI{3}{\milli\metre} from the target both times (tolerance
+$\pm$\SI{12.7}{\milli\metre}) with no spill. The simpler stop-at-target algorithm
+was faster (31--68~s) but ended \SIrange{0.5}{8.5}{\milli\metre} above the
+target, and one fill came within \SI{6.5}{\milli\metre} of the rim. It worked
+live at Demo Day. Disturbance rejection and a second bottle were not
+demonstrated, and clear bottles could not be sensed. Project website:
+\href{https://ekpark-27.github.io/team4-bottle-fill/index.html}{https://ekpark-27.github.io/team4-bottle-fill/index.html}.
+\end{abstract}
+
+\IEEEpeerreviewmaketitle
+
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+
+The water needed to fill a bottle depends on its cross-sectional area and on how
+much it already holds, so a timed pour over- or under-fills whenever the bottle
+changes. Our station instead measures the actual water height and feeds it back
+to the pump. It detects a bottle under a fixed spout, measures the rim height,
+and pumps water from a reservoir until the surface is \SI{15}{\milli\metre}
+below the rim. A start/stop button and a 12-pixel LED ring give the user control
+and status. The success criterion we set is a final level within
+$\pm$\SI{12.7}{\milli\metre} (0.5~in) of the target with no water above the rim.
+
+The main engineering challenge is sensing the level through a disturbed surface,
+not the control law. Clear water is hard to range with an infrared time-of-flight
+sensor, because light that hits the surface perpendicularly is reflected most
+while light at other angles penetrates \cite{st_community_water}. ST's
+application notes for the VL53L5CX and a related sensor describe liquid-level
+measurement and recommend using the zone with the highest signal rate for clear
+liquids \cite{st_an5843,st_an5851}. The VL53L5CX has an $8\times8$ grid of
+zones, up to four targets per zone, and a maximum rate of 15~Hz in $8\times8$
+mode \cite{st_vl53l5cx_ds}. On the actuator side, a small diaphragm pump has a
+dead band below which no water flows, and its jet churns the surface that the
+sensor is trying to measure.
+
+We built and integrated the structure, sensing, pump driver, and firmware;
+characterized the pump and sensor; and compared three end-of-fill algorithms on
+hardware. The main thing we learned is that the sensor, not the actuator, sets
+the limits: a time-of-flight sensor reads a stirred surface too deep, so the
+controller has to pause the pump to measure the true level
+(Sections~\ref{sec:model}--\ref{sec:results}).
+
+\textbf{Changes from the original scope.} The target changed from \SI{20}{\milli\metre}
+to \SI{15}{\milli\metre} below the rim, and the station now targets opaque
+bottles only, because the sensor sees the water through the wall of a clear
+bottle. The fixed sensor zones used at Milestone 3 were replaced by automatic
+zone selection per bottle, and the sensor's sharpener was turned off
+(Section~\ref{sec:model}). A start/stop button was added, and the UBEC was
+removed so the LED ring takes 5~V directly from the power supply
+(Appendix~\ref{app:wiring}). Automatic refill after a disturbance was turned off
+after it overfilled in test t3; the button tops up instead. Two Milestone~2
+changes were kept: a laser-cut plywood tower instead of 3D-printed PLA, and a
+larger \SI{12}{\volt} fallback pump. The fallback was not needed: Test~A
+showed negligible run-on and a dead band the controller can compensate, so the
+R385 was used in every test.
+
+% =====================================================================
+\section{System Description and Feedback Architecture}
+\label{sec:system}
+
+\subsection{Plant, signals, and disturbances}
+
+Figure~\ref{fig:loop} shows the feedback loop and Table~\ref{tab:variables}
+lists its elements. The plant is the water height $h$ in the bottle. The sensor
+looks down on the bottle from the top of the frame; one reading gives the rim,
+the water surface, and bottle presence. The plant obeys the mass balance
+\begin{equation}
+A\,\frac{dh}{dt} = Q(u) - q_d(t),
+\label{eq:plant}
+\end{equation}
+where $A$ is the bottle's cross-sectional area, $Q(u)$ is the pump flow at duty
+cycle $u$, and $q_d$ is water removed by the user. It is therefore an
+integrator whose gain $1/A$ depends on the bottle.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/feedback_loop.png}
+\caption{Feedback loop of the station. The reference is the rim height minus \SI{15}{\milli\metre}, measured on each bottle as it fills. Solid lines are signals, dashed blue lines are water flow, and dashed red boxes are disturbances. Surface churn is drawn as a disturbance on the sensor because it makes the reading run deep while the pump is on.}
+\label{fig:loop}
+\end{figure*}
+
+\begin{table*}[!t]
+\centering
+\caption{Loop elements and hardware}
+\label{tab:variables}
+\small
+\begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{3.2cm} L @{}}
+\toprule
+\textbf{Loop element} & \textbf{What it is on our station} \\
+\midrule
+Plant & Water height in the bottle; an integrator with gain $1/A$ \\
+Sensor & Pololu VL53L5CX $8\times8$ time-of-flight carrier \cite{pololu3417}, looking down, 15~Hz, sharpener off \\
+Measured output & Distance to the water surface: median of the 4 deepest centre zones, then a 3-frame median \\
+Reference & Rim distance $+\SI{15}{\milli\metre}$, measured on each bottle as it fills \\
+Error & $e$ = level distance $-$ target distance (positive means more water is needed) \\
+Controller & Arduino Uno R4 Minima \cite{arduino_uno_r4}, one update per sensor frame (15~Hz) \\
+Control input & PWM duty $u$ on pin D9, limited to 0.25--0.60 \\
+Actuator & R385 \SI{12}{\volt} diaphragm pump through an IRLZ44N low-side MOSFET driver \\
+User input and display & Start/stop button on D10; 12-pixel NeoPixel ring on D11 (red-to-green fill arc, blue during the calm check, green when done, flashing red on a fault) \\
+Power & \SI{12}{\volt} supply to the pump and Arduino VIN; \SI{5}{\volt} output to the LED ring; all grounds common \\
+Disturbances & Water poured out or added, different bottle shapes, the tube refill delay, and surface churn that makes the sensor read too deep \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Hardware and integration}
+
+The station is built on a laser-cut, painted plywood tower that mounts the
+sensor, pump, electronics, and tubing (Fig.~\ref{fig:newphotos}). We chose
+plywood over a 3D-printed PLA structure and first built a cardboard prototype to
+check dimensions and component placement (Appendix~\ref{app:fab}). The Uno R4
+Minima (RA4M1 at \SI{48}{\mega\hertz}) \cite{arduino_uno_r4_docs} was chosen
+because the VL53L5CX loads about \SI{90}{\kilo\byte} of firmware over I2C at
+power-up, which rules out 8-bit boards \cite{sparkfun_vl53l5cx_lib}. The pump
+is switched by a logic-level MOSFET with a gate pull-down, a flyback diode, and
+a hardware kill switch on the pump branch. The LED ring is powered from the
+supply's \SI{5}{\volt} output so its current never passes through the Arduino.
+The wiring is in Appendix~\ref{app:wiring}.
+
+\begin{figure*}[!t]\centering
+\newcommand{\newphoto}[2]{%
+    \begin{minipage}[t]{0.31\textwidth}
+    \centering
+    \begin{minipage}[c][4.5cm][c]{\linewidth}
+        \centering
+        \IfFileExists{figures/#1}{%
+            \includegraphics[width=\linewidth,height=4.5cm,keepaspectratio]{figures/#1}%
+        }{%
+            \fbox{\parbox[c][3.8cm][c]{0.85\linewidth}{\centering\tbd{Insert \detokenize{#1}}}}%
+        }
+    \end{minipage}\par\vspace{3pt}
+    {\footnotesize #2}
+    \end{minipage}%
+}
+\newphoto{m3_frame.jpg}{(a) Painted assembled structure}\hfill
+\newphoto{demo_filling.jpg}{(b) Final station filling bottle 2 (ring blue)}\hfill
+\newphoto{demo_done.jpg}{(c) Fill complete (ring green)}
+\caption{Photographs of the build, all taken by the team. Panels (b) and (c) are frames from the final demonstration video. The sensor and LED ring are at the top of the tower, the pump and tubing are behind it, and the bench supply is on the left.}\label{fig:newphotos}
+\end{figure*}
+
+\subsection{Measurement processing and operating constraints}
+
+The sensor runs in $8\times8$ mode at 15~Hz, and the controller updates once per
+sensor frame. At the start of a fill the controller records the rim distance,
+sets the target \SI{15}{\milli\metre} below it, and freezes the 4 deepest zones of
+the $3\times3$ centre block as the ``mouth zones'' for that fill, chosen
+automatically for each bottle. The level is the median of the 4 mouth zones,
+followed by a 3-frame median. The rim reading is updated during the fill,
+because it reads \SIrange{10}{16}{\milli\metre} farther away on an empty bottle
+than on a full one: the edge zones mix in the deep interior. A bottle is
+detected when at least 3 zones read \SI{40}{\milli\metre} closer than the empty
+plate, which was recorded at power-up.
+
+Operating constraints that affect control performance are: (i) opaque bottles
+only, since clear plastic lets the sensor see the water through the wall;
+(ii) mouths wider than about \SI{40}{\milli\metre}; (iii) a sensor reading that is too
+deep while the surface is churned (Section~\ref{sec:model}); and (iv) the
+pump's dead band and tube delay. The results in this report are for one bottle
+(bottle 2, black, wide mouth, about \SI{1250}{\milli\litre}).
+
+% =====================================================================
+\section{Control Objectives and Success Metrics}
+\label{sec:objectives}
+
+We carried forward the five objectives from the milestone reports and updated
+the target height to \SI{15}{\milli\metre} below the rim. Table~\ref{tab:objectives}
+gives the metric, target, and experiment for each; the measured outcomes are in
+Section~\ref{sec:results} (Table~\ref{tab:objresults}).
+
+\begin{table*}[!t]
+\centering\small
+\caption{Control objectives, metrics, targets, and experiments}\label{tab:objectives}
+\begin{tabularx}{\textwidth}{@{}p{2.2cm}p{3.8cm}p{3.6cm}L@{}}
+\toprule \textbf{Objective} & \textbf{Metric (units)} & \textbf{Target} & \textbf{Experiment} \\
+\midrule
+O1 Tracking accuracy & Final error $e_\mathrm{final}$ = calm level $-$ target (mm) & $|e_\mathrm{final}| \le$ 12.7 mm & Fill bottle 2 to \SI{15}{\milli\metre} below the rim \\
+O2 Transient response & Settling time (s), final overshoot (mm), water above rim (yes/no) & Settle within 10 s; overshoot below 12.7 mm; no water above the rim & Log reference, level, and pump duty during a fill \\
+O3 Disturbance rejection & Recovery time to the tolerance band (s) & Recover to $\pm$12.7 mm within 10 s & Remove 100 mL after settling \\
+O4 Repeatability & Spread (max $-$ min) of $e_\mathrm{final}$ over repeated fills (mm) & $\le$ 6.35 mm & Five identical fills \\
+O5 Container robustness & O1--O3 on two containers & Targets met for two containers differing $2\times$ in area & Repeat without retuning \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+% =====================================================================
+\section{Modeling and System Characterization}
+\label{sec:model}
+
+\subsection{Plant model}
+
+The plant is an integrator with a pump dead band, a transport delay, and a
+sensor that reads too deep while the water is stirred up. Combining
+\eqref{eq:plant} with a linearized pump flow gives
+\begin{equation}
+P(s)=\frac{K\,e^{-sT}}{s},\qquad K=\frac{1}{A}\frac{dQ}{du},
+\label{eq:model}
+\end{equation}
+with $T\approx\SI{1}{\second}$ to \SI{2.5}{\second}. With
+$dQ/du\approx\SI{29}{\milli\litre\per\second}$ per unit duty and
+$A\approx\SI{5.7}{\milli\litre\per\milli\metre}$ for bottle 2, we get
+$K\approx\SI{5.1}{\milli\metre\per\second}$ per unit duty. The assumptions are constant
+$A$ over the body of the bottle (the neck holds much less per mm), constant
+$dQ/du$ over the controller's duty range, and negligible pump run-on. We did not
+derive a model of the sensor's churn error; we characterized it
+experimentally and handle it in the controller (Section~\ref{sec:controller}).
+All parameters were measured on the rig (Table~\ref{tab:params}).
+
+\begin{table}[!htb]
+\centering\small
+\caption{Model parameters and how they were obtained}\label{tab:params}
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{2.0cm}L@{}}
+\toprule
+\textbf{Parameter} & \textbf{Value} & \textbf{Source} \\
+\midrule
+Dead band $u_0$ & 0.20 & Test A; at 0.10 the motor spins but no water comes out \\
+Flow $Q(u)$ & 6.8 mL/s at 0.30; 15.5 at 0.60; 22.3 at 1.00 & Test A, weighed on a scale (Fig.~\ref{fig:flow}) \\
+Slope $dQ/du$ & $\approx$29 mL/s per unit duty & Test A, between 0.30 and 0.60 \\
+Bottle 2 area & 5.7 mL per mm of height (body) & Bottle 2, about \SI{1250}{\milli\litre} \\
+Run-on & negligible & Test A, even from 100\% duty \\
+Tube delay $T$ & about 1 s (tube full), 2.5 s (drained) & About 18 mL drains back between fills \\
+Sensor noise & $\pm$2--3 mm & Flat target, 8$\times$8 mode, 15 Hz \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Pump characterization (Test A)}
+
+We swept the PWM duty cycle at \SI{12}{\volt} and weighed the water collected
+over a timed interval, taking 1~g as 1~mL. Figure~\ref{fig:flow} shows the
+resulting flow map. Flow rises steeply just above the dead band and flattens at
+high duty. The controller only uses duty 0.25--0.60, which is where the slope
+$dQ/du\approx\SI{29}{\milli\litre\per\second}$ used in \eqref{eq:model} comes
+from. At 0.60 duty the level in bottle 2 rises about \SI{2.7}{\milli\metre\per\second}.
+Run-on after the pump stops is negligible, which makes stopping clean. Videos of
+the pump at 70--100\% duty are linked in Appendix~\ref{app:extra}.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\columnwidth]{figures/flow_map.png}
+\caption{Pump flow map from Test A (hardware, \SI{12}{\volt}, weighed). The shaded bands mark the dead band and the controller's duty range. Water was collected for \SI{20}{\second} at each duty cycle. \tbd{Confirm the 20~s collection time (the Milestone~3 plan) and give the number of trials per duty cycle.}}
+\label{fig:flow}
+\end{figure}
+
+\subsection{Sensor characterization}
+
+Our first sensing experiment (Test B, Milestone 3) used a mug, three runs, and
+six ruler-measured water depths per run (Appendix~\ref{app:extra}). With zones
+chosen after the fact, the best zones had median errors of 2--7~mm in Runs 1
+and 2 but 64--116~mm in Run 3, so fixed zones do not transfer between setups.
+That result motivated choosing the mouth zones automatically for each bottle.
+Tests with bottle 2 then showed the following.
+\begin{itemize}
+    \item The sensor's sharpener had to be set to 0. Otherwise the bright rim
+    hid the water in the zones next to it.
+    \item The rim reads \SIrange{10}{16}{\milli\metre} farther on an empty bottle
+    than on a full one, so the reference is updated during the fill.
+    \item While pumping, the jet churns the surface and the level reads too
+    deep: \SIrange{25}{40}{\milli\metre} at 0.80 duty and 0--20~mm near the top
+    at 0.60. The error fades over 2--6~s after the pump stops
+    (Fig.~\ref{fig:bias}, right).
+    \item At 0.90 duty the reading stalls near 150~mm and the fill faults,
+    while at 0.60 it keeps rising (Fig.~\ref{fig:bias}, left). This sets the
+    duty limit $u_\mathrm{max}=0.60$.
+    \item Level readings are noisy during a fill, about $\pm$5 mm in
+    Fig.~\ref{fig:fill}, which is why stop decisions use filtered and calm readings.
+\end{itemize}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/sensor_bias.png}
+\caption{Sensor findings (hardware, bottle 2). Left: at 0.90 duty the reading stalls and the fill faults; at 0.60 it reaches the target (runs t7 and t5). Right: after the pump stops near the top, readings are 0--35~mm too deep for about 6~s before settling at the true level (run t10).}
+\label{fig:bias}
+\end{figure*}
+
+% =====================================================================
+\section{Controller Design and Implementation}
+\label{sec:controller}
+
+All controllers share one proportional core with dead-band compensation and
+saturation, and run on a common state machine. With $e$ the error in mm, the
+control law is
+\begin{equation}
+u=\operatorname{sat}_{[0.25,\,0.60]}\bigl(0.25+0.01\,e\bigr),
+\label{eq:law}
+\end{equation}
+so $K_p=\SI{0.01}{\per\milli\metre}$. The \num{0.25} offset sits just above the dead band of 0.20, and the 0.60 cap keeps churn small enough to measure through:
+runs at 0.80--0.90 stalled or faulted (Section~\ref{sec:model}). How the end of the fill is shaped differs between the algorithms
+(Fig.~\ref{fig:eof}, lower row). In A the duty follows \eqref{eq:law} all the way
+to the stop: it leaves the 0.60 limit once the error drops below
+\SI{35}{\milli\metre} and falls to about 0.3 at the stop. In B each top-up pulse
+runs at a fixed duty of about 0.45 for 2--3~s. In C the proportional term is used
+only while the error exceeds \SI{30}{\milli\metre}; inside \SI{30}{\milli\metre}
+it is replaced by a constant 0.32 (\texttt{if (e < APPROACH\_MM) duty = U\_APPROACH;}),
+so the duty steps from 0.55--0.60 straight to 0.32 and switches back and forth a
+few times while the noisy error crosses \SI{30}{\milli\metre}.
+
+\textbf{Why no integral action.} The plant is already type 1, so proportional
+control alone gives zero steady-state error to a fixed target in the ideal
+linear case. An integrator would add $90^\circ$ of lag on top of the delay and
+would wind up during the roughly 50~s saturated part of a fill. Both cause
+overshoot, and here overshoot means a spill.
+
+\textbf{Loop analysis.} With $K_p=0.01$ the loop transfer function in the
+linear region is $L(s)=0.051\,e^{-sT}/s$. The gain crossover is near
+\SI{0.05}{\radian\per\second} and the phase margin is $83^\circ$--$87^\circ$
+for $T=1$--2.5~s, with a gain margin of about 12--31 (22--30~dB). The loop is
+very robust to the delay but slow, with a time constant of about 20~s, which is
+why the start of a fill runs saturated at 0.60.
+
+\textbf{Three end-of-fill algorithms.} The algorithms differ in how the fill
+ends, not in the gain.
+\begin{itemize}
+    \item \textbf{A (baseline): stop at the live target.} The pump follows
+    \eqref{eq:law} and stops once the live reading reaches the target. This is the simplest feedback controller.
+    \item \textbf{B: stop short and pulse.} The pump stops \SI{30}{\milli\metre}
+    short and creeps up in short pulses with a calm check between them.
+    \item \textbf{C (final): slow finish with a bias check.} (1) Pump at $u$
+    (saturated at 0.60) until \SI{30}{\milli\metre} from the target, then hold
+    0.32. (2) When the live reading is \SI{12}{\milli\metre} short, stop the pump;
+    the ring pulses blue. (3) Wait 2--6~s for calm readings, then take the calm
+    level as the second-closest reading of the last 2~s. (4) Bias = live reading at
+    the stop $-$ calm level. If the calm error is 4~mm or less, the fill is DONE.
+    (5) Otherwise pump again at 0.32 and stop when the live reading minus the bias
+    reaches the target, then check again, with at most four calm checks per fill.
+    In runs t13 and t14 the bias measured at the calm checks was small (0.5 and
+    0.0~mm in the logs), so in these runs the accuracy came mainly from the slow
+    0.32 finish and the calm check, not from the bias correction.
+\end{itemize}
+The firmware also has an on/off mode ($u=0.60$ until the stop rule). It is the
+natural baseline but has not been logged, so it is not benchmarked here.
+
+\textbf{State machine and safety.} Figure~\ref{fig:flowchart} shows the sketch
+as it runs, one pass per sensor frame (15~Hz). At power-up the sensor records
+the empty plate. In IDLE a fill starts by itself once the rim reading holds
+steady for 1~s, or on the button. Any of the following turns the pump off and
+latches a fault until the button is pressed: bottle lifted (within 0.3~s),
+overfill guard (water within \SI{8}{\milli\metre} of the rim), level not rising,
+sensor lost, or 180~s timeout. The button also stops a fill. If the rim reading
+moves more than \SI{25}{\milli\metre} closer during a fill, which happens when the
+sensor sees the water through a clear or narrow bottle, the firmware does not
+stop; it holds the target at the value measured at the start of the fill. The
+firmware logs time, state, level, reference, rim, error, and pump duty over USB.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\columnwidth,height=10cm,keepaspectratio]{figures/control_flowchart.png}
+\caption{Control flow chart of the firmware, one pass per sensor frame.}
+\label{fig:flowchart}
+\end{figure}
+
+\begin{table}[!htb]
+\centering\small
+\caption{Final controller parameters}\label{tab:gains}
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{3cm}L@{}}
+\toprule
+\textbf{Parameter} & \textbf{Value} \\
+\midrule
+Control law & $u=\operatorname{sat}(0.25+0.01\,e)$, $e$ in mm \\
+Duty limits & 0.25--0.60 \\
+Final approach duty & 0.32 in the last 30 mm \\
+Level filter & median of 4 mouth zones, then median of 3 frames \\
+Update rate & one per sensor frame; 15.1 Hz measured (median frame interval 66 ms, runs t13 and t14) \\
+Calm check & 2--6 s pump pause, accept if calm error $\le$ 4 mm \\
+Timeout & 180 s \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Tuning method.} The offset 0.25 came from the Test A dead band, the
+gain from the model \eqref{eq:model} and the loop analysis above, and the duty cap
+0.60 from the sensor-bias tests: with algorithm A, $u_\mathrm{max}=0.80$ (t6) stopped
+\SI{8}{\milli\metre} short after a stall, and $u_\mathrm{max}=0.90$ (t7) faulted
+with ``level not rising'' \SI{57}{\milli\metre} below the rim.
+The gain 0.01 gives the full 0.60 duty only when the level is more than
+\SI{35}{\milli\metre} short, and a gentler duty near the top, where the jet's
+churn had hidden the level in run t3. The constant 0.32 approach replaced the
+top-up pulses of algorithm~B, because each pulse lost about 1~s to the tube
+delay (t12). The first stop at \SI{12}{\milli\metre} short was chosen to cover
+the 0--20~mm live-reading bias seen near the top at 0.60 duty.
+
+% =====================================================================
+\section{Experimental Methods}
+\label{sec:methods}
+
+\textbf{Setup.} All closed-loop tests used bottle 2 (black, wide mouth, about
+\SI{1250}{\milli\litre}) under the fixed spout, with water drawn from a reservoir
+through the R385 pump. Testing was done in the Reef Makerspace, powered from a bench supply, with the
+electronics above the waterline and an accessible pump switch. Following the
+Milestone~2 safety plan, the bench supply was current-limited and wet tests used
+a drip tray \tbd{confirm both for the December tests}. Data were logged over USB
+at the sensor rate (15~Hz) as CSV files, one per run (t1--t21; this report
+analyses t4--t14). The firmware described in Section~\ref{sec:controller} is
+the final version. It was revised after the December~6 runs: the calm-check wait
+was shortened to 2--6~s (t14 waited up to 12~s), bottle detection was relaxed
+from 6 zones and \SI{80}{\milli\metre} to 3 zones and \SI{40}{\milli\metre}, and
+handling for slim and clear bottles was added. The end-of-fill logic and the
+control law were the same.
+
+\textbf{Tests.}
+\begin{itemize}
+    \item \textbf{Test A:} pump flow map by duty-cycle sweep, weighed (Section~\ref{sec:model}).
+    \item \textbf{Test B:} mug sensor characterization, three runs, six ruler-measured depths each, about 85 frames per level (Appendix~\ref{app:extra}).
+    \item \textbf{Test C:} closed-loop fills of bottle 2 with algorithms A, B, and C, from an empty or partly full bottle, on December 6. The three algorithms differ in how the fill ends and are separate from the gain tuning runs (t6, t7).
+    \item \textbf{Test D:} sensor view while pumping, with no control loop. The
+    pump ran at a fixed duty (60\% by default, also 70\%) for a fixed time
+    (3--15~s, 8~s by default) into the container under the sensor, and every
+    zone's two targets, range status, and signal rate were logged for each frame
+    before, during, and after the run (sketch \texttt{D\_sensor\_view\_pump.ino}).
+    It showed that the sharpener hid the water behind the bright rim, that the
+    rim is a strong target for detecting the bottle, and that the jet makes the
+    level read too deep.
+\end{itemize}
+
+\textbf{Metrics.}
+\begin{itemize}
+    \item \textbf{Final error} $e_\mathrm{final}$ = calm level $-$ target, in mm (positive means short, negative means over), taken 3--9~s after the pump stopped; for t14 it comes from the last calm check. Water below the rim is $15+e_\mathrm{final}$.
+    \item \textbf{Fill time:} start of the fill to DONE, in s; \textbf{pauses:} number of pump pauses.
+    \item \textbf{Final overshoot:} $\max(0,-e_\mathrm{final})$, the amount the calm level is above the target.
+    \item \textbf{Repeatability:} max $-$ min of $e_\mathrm{final}$ over fills with the same algorithm.
+\end{itemize}
+
+\textbf{Fairness and limitations of the comparison.} All runs used the same
+bottle, sensor mounting, supply, and 15~mm target. The starting level differed:
+algorithm A was run from empty (t5) and from a partly full bottle (t4, t8, t9),
+while C was run from empty (t13) and half full (t14), and B once from empty
+(t12). The number of runs per algorithm is small (A: 4, B: 1, C: 2), so we report
+individual runs and the spread rather than means with confidence bounds. The $e_\mathrm{final}$
+values in Table~\ref{tab:bench} are the sensor's own calm reading. As an
+independent check, fills were verified with a scale (weighing the water, with
+1~g taken as 1~mL, so about \SI{5.7}{\gram} per mm of height in bottle 2) rather
+than with a ruler as originally planned.
+\tbd{Add the scale readings (mass and equivalent height) for the checked fills. The t13 and t14 logs contain no \texttt{\#mass} notes, so they must come from your notes; if no scale check was recorded, delete the previous sentence and the scale mentions in Table~\ref{tab:objresults} and Section~\ref{sec:discussion}.}
+
+% =====================================================================
+\section{Results and Controller Benchmarking}
+\label{sec:results}
+
+All results are from hardware measurements on bottle 2; none are simulation.
+
+\subsection{Final controller response}
+
+Figure~\ref{fig:fill} shows algorithm C filling from empty (t13) and from half
+full (t14). Both fills run saturated at 0.60, drop to 0.32 near the top, pause
+twice (blue bands), and end within \SI{3}{\milli\metre} of the target. The
+from-empty fill took 80~s and was saturated for about the first 52~s; the
+half-full fill took 55~s.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\columnwidth]{figures/fill_response.png}
+\caption{Final controller (algorithm C) on hardware: level and pump duty for a fill from empty (t13) and from half full (t14). Blue bands mark the pump pauses for the calm check, dots mark DONE, and the dashed line is the target.}
+\label{fig:fill}
+\end{figure}
+
+\subsection{Algorithm comparison}
+
+Figure~\ref{fig:eof} shows the last 45~s of an empty-bottle fill for each
+algorithm. Algorithm A stops once, when the live reading hits the target. B stops
+\SI{30}{\milli\metre} short and creeps up in 9 pulses. C pauses twice.
+Table~\ref{tab:bench} lists every Test C run.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/end_of_fill_comparison.png}
+\caption{End of the fill for the three algorithms on hardware, from empty (runs t5, t12, t13). Time zero is the final pump stop. Blue bands mark pump pauses.}
+\label{fig:eof}
+\end{figure*}
+
+\begin{table*}[!t]
+\centering\small
+\caption{Controller benchmark on hardware (bottle 2, December 6; single runs, no averaging). $e_\mathrm{final}$ is positive when short of the target. The target is $|e_\mathrm{final}|\le12.7$~mm and water below the rim $>0$.}\label{tab:bench}
+\begin{tabular}{@{}lllrrrrr@{}}
+\toprule
+Run & Algorithm & Start & Fill time (s) & Pauses & $e_\mathrm{final}$ (mm) & Overshoot (mm) & Below rim (mm) \\
+\midrule
+t5 & A: stop at live target & Empty & 68 & 0 & $-2.0$ & 2.0 & 13.0 \\
+t4 & A & Part full & 39 & 1 & $-0.5$ & 0.5 & 14.5 \\
+t8 & A & Part full & 31 & 1 & $-8.5$ & 8.5 & 6.5 (near spill) \\
+t9 & A & Part full & 42 & 1 & $-0.5$ & 0.5 & 14.5 \\
+t12 & B: stop 30 mm short, pulses & Empty & 104 & 9 & $+2.0$ & 0 & 17.0 \\
+t13 & C: slow finish, bias check & Empty & 80 & 2 & $-3.0$ & 3.0 & 12.0 \\
+t14 & C & Half full & 55 & 2 & $+3.0$ & 0 & 18.0 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[!htb]
+\centering\small
+\caption{Summary by algorithm}\label{tab:summary}
+\begin{tabularx}{\columnwidth}{@{}lrrrL@{}}
+\toprule
+Alg. & Runs & Fill time (s) & Mean $|e_\mathrm{final}|$ (mm) & Spread (mm) \\
+\midrule
+A & 4 & 31--68 & 2.9 & 8.0 \\
+B & 1 & 104 & 2.0 & -- \\
+C & 2 & 55--80 & 3.0 & 6.0 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Selected controller}
+
+We selected algorithm C. A is the fastest, but its final level depends on how
+deep the live reading happens to run at the stop, which varied from 0 to
+20~mm. That gave an 8~mm spread across four fills and one near-spill (t8,
+\SI{6.5}{\milli\metre} below the rim), and every A fill ended above the target.
+B is accurate but slow, at 104~s with 9 pauses. C finishes slowly at 0.32 and
+pauses for a calm reading before it stops; it ended within $\pm$\SI{3}{\milli\metre}
+in both runs with 2 pauses and never put water above the rim. The bias it
+measured at its calm checks was small (0.0--0.5~mm), so its advantage over A
+comes from the slower finish, which churns the surface less, and from checking
+a calm reading before stopping. Mean absolute error is similar for A and C
+(Table~\ref{tab:summary}), so the data support C through its smaller worst case
+and fewer risky stops, not through better typical accuracy, and C has only two
+runs (Section~\ref{sec:discussion}).
+\textbf{Demo Day.} On December 8 the station completed a live closed-loop
+fill of bottle 2 in front of visitors (the final demonstration video is on the
+project website and in Appendix~\ref{app:extra}). It did not work with clear bottles, because the sensor
+could not sense the water through the wall, as in test t11.
+
+\subsection{Objective-by-objective summary}
+
+\begin{table*}[!t]
+\centering\small
+\caption{Outcome for each control objective (selected controller C unless noted)}\label{tab:objresults}
+\begin{tabularx}{\textwidth}{@{}l L L l@{}}
+\toprule
+\textbf{Objective} & \textbf{Measured outcome} & \textbf{Evidence and caveat} & \textbf{Status} \\
+\midrule
+O1 Tracking & $e_\mathrm{final}=-3.0$ and $+3.0$ mm (C); all A and B fills within 8.5 mm & All completed fills of A, B, and C within 12.7 mm; sensor-based final level (2 runs of C), checked with a scale & Met \\
+O2 Transient response & No water above the rim in any fill; final overshoot at most 3.0 mm (C), 8.5 mm (A); fill time 55--80 s & Closest call t8 (A), 6.5 mm below the rim. The 10 s settling target is far shorter than any fill: \SI{15.5}{\milli\litre\per\second} at 0.60 duty needs about 80 s from empty. & Overshoot and spill met; 10 s settling unmet \\
+O3 Disturbance rejection & Not tested & Auto-refill was turned off after it overfilled in t3; the button tops up instead & Not tested \\
+O4 Repeatability & Spread 6.0 mm (C, 2 fills); 8.0 mm (A, 4 fills) & Below 6.35 mm for C, but only two fills, not the five required & Met for C with limited evidence \\
+O5 Container robustness & Only bottle 2 tested with C; clear bottles did not work & The sensor could not sense a clear bottle (t11 and Demo Day). Trials with slimmer bottles on December 7 (t15--t21) did not give reliable fills: the rim reading followed the water (t15), one fill stopped about 45~mm short (t16), and a noisy zone tripped the overfill guard at the target (t19) & Unmet \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+% =====================================================================
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\textbf{Steady-state error and the sensor.} Because the plant is an integrator,
+proportional control alone would give zero steady-state error in the ideal case.
+The measured final errors of a few millimetres come instead from the
+measurement: the sensor reads too deep while the jet stirs the surface, by 0--20~mm
+near the top at 0.60 duty. Feedback drives the \emph{measured} height to the
+reference, so a biased measurement produces a biased fill that feedback cannot
+remove. This is consistent with every A fill ending above the target, since a
+reading that is too deep makes the controller keep pumping. Algorithm C works
+around this by finishing slowly at 0.32, which churns the surface less, and by
+pausing to check a calm reading before it stops. It can also subtract a measured
+bias, but in our two runs that bias was below 1~mm.
+
+\textbf{Stability, speed, and robustness.} The loop analysis predicts a large
+phase margin (83--87$^\circ$) and gain margin for the delay range we measured,
+so oscillation is not a concern in the linear region and we saw none. The cost
+is speed: the time constant is about 20~s, so the start of the fill is
+dominated by saturation at 0.60 and fill time is set by the pump flow, not by
+the controller. Saturation also means the linear analysis only describes the
+last part of the fill. A bounded response in these runs supports an observation
+under these conditions; it does not establish stability for every bottle or
+operating condition.
+
+\textbf{Speed--accuracy--effort tradeoff.} Higher duty fills faster but the
+surface churn grows (25--40~mm too deep at 0.80) and the reading stalls at
+0.90, so the cap $u_\mathrm{max}=0.60$ trades speed for measurability. The pauses
+in B and C trade time for accuracy: B took 104~s with 9 pauses, C 80~s with 2,
+and A 68~s with none from empty. The dead band and tube delay (1--2.5~s) mean
+the pump must be commanded above 0.20 duty and the water arrives late, which is
+why the final approach runs slowly at 0.32.
+
+\textbf{Failures and unmet targets.} The 10~s settling target was unrealistic
+for this pump and bottle and was not met. Disturbance rejection and
+container robustness were not tested. Fills at 0.80 and 0.90 duty stalled or
+faulted, which is why the cap exists. Clear bottles failed in testing and on
+Demo Day because the sensor sees the water through the wall, so the
+container-robustness objective was not met.
+
+\textbf{Limits of the evidence.} The data are seven fills on one bottle on one
+day, with different starting levels across algorithms (Section~\ref{sec:methods}).
+C has two runs and B one, so the 6~mm spread for C and the ranking of the
+algorithms are weak evidence. The tabulated final level is the sensor's own calm reading, supported by scale checks.
+The results do not show that the station works for any bottle.
+
+% =====================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+The station closes the loop on real hardware and worked live at Demo Day. Using the final controller it filled
+a \SI{1250}{\milli\litre} opaque bottle from empty in 80~s and from half full in
+55~s, ending \SI{3}{\milli\metre} from a target \SI{15}{\milli\metre} below the rim,
+well inside the $\pm$\SI{12.7}{\milli\metre} tolerance, with no water above the rim.
+Our evidence is that three end-of-fill algorithms built on the same proportional
+law differ mostly in how they handle the sensor's too-deep reading while pumping:
+the simple stop-at-target fill was fastest but varied by 8~mm and once came within
+\SI{6.5}{\milli\metre} of the rim, while pausing to measure the calm level kept
+the two final-controller fills within 3~mm. Disturbance rejection, repeatability
+over five fills, and a second bottle remain to be shown. The most useful next
+improvement is a sensor or inlet that reads the surface while pumping, such as a
+tube ending below the water line, which would remove the pauses.
+
+% =====================================================================
+\section*{Team Contributions}
+\label{sec:contrib}
+
+
+Ian Toyota (Electrical Lead): pump driver, power wiring, firmware, and data
+logging. Laura Lopez Reyna (Integration Lead): subsystem
+assembly, integration, and experimental testing. Eunice Park
+(Mechanical Lead): mechanical structure, enclosure, sensor mounting, and plant
+model. All three members collaborated on controller development, experiments, analysis, and documentation.
+
+\section*{Acknowledgments and Use of AI Tools}
+We thank Na Li (Lina) for check-ins and feedback throughout the semester, and
+the course staff and the Reef Makerspace staff for their help and support. AI
+tools were used to support the project throughout, including troubleshooting, the
+deliverables, and verification. The team reviewed the results and is responsible
+for the claims in this report.
+
+\FloatBarrier
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+% =====================================================================
+% APPENDICES
+% =====================================================================
+\appendices
+\FloatBarrier
+
+\section{Final Bill of Materials}
+\label{app:bom}
+
+\begin{table}[!htb]
+\centering\small
+\caption{Bill of materials. Prices are from the vendor pages cited in the references (accessed October 4, 2026). }\label{tab:bom}
+\begin{tabularx}{\columnwidth}{@{}L r r@{}}
+\toprule
+\textbf{Item} & \textbf{Qty} & \textbf{Price (USD)} \\
+\midrule
+Pololu VL53L5CX 8$\times$8 ToF carrier \cite{pololu3417} & {1} & 19.95 \\
+Arduino UNO R4 Minima \cite{arduino_uno_r4} & {1} & 20.00 \\
+R385 \SI{12}{\volt} diaphragm pump \cite{amazon_r385} & {1} & 9.99 \\
+IRLZ44N logic-level MOSFET \cite{digikey_irlz44n} & {1} & 1.53 \\
+1N5819 Schottky diode \cite{digikey_1n5819} & {1} & 0.13 \\
+NeoPixel ring, 12 LEDs \cite{adafruit1643} & {1} & {lab-supplied} \\
+Silicone tubing, 6 mm ID \cite{amazon_tubing} & {1} & 11.59 \\
+Breadboard and jumper wires \cite{adafruit64,adafruit758} & {1} & 8.90 \\
+Kitchen scale for flow tests \cite{amazon_scale} & {1} & 9.99 \\
+Bench power supply with 12 V and 5 V outputs & {1} & {lab-supplied} \\
+Push button; 100~$\Omega$ and 10~k$\Omega$ resistors; 470~$\mu$F and 10~$\mu$F capacitors; pump switch & {1 each} & \tbd{price or lab-supplied} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Wiring and Circuit}
+\label{app:wiring}
+
+Figure~\ref{fig:wiring} shows the final wiring. The \SI{12}{\volt} output feeds the
+Arduino VIN and the pump branch, with a \SI{470}{\micro\farad} bulk capacitor
+across it. The pump's M+ lead passes through a switch that serves as a hardware
+kill for the pump alone. M$-$ goes to the drain of the IRLZ44N, whose gate is
+driven from D9 through \SI{100}{\ohm} with a \SI{10}{\kilo\ohm} pull-down so the
+pump stays off while the Arduino resets. A 1N5819 Schottky diode sits across the
+pump to clamp the turn-off spike. The VL53L5CX takes \SI{5}{\volt} on its input
+and uses its own regulator and level shifters on SDA and SCL \cite{pololu3417}.
+The NeoPixel ring takes \SI{5}{\volt} from the supply's \SI{5}{\volt} output with
+\SI{10}{\micro\farad} across it and its data on D11 (no series resistor), so its
+current never passes through the Arduino. The start/stop button is on D10 to GND
+with the internal pull-up. All grounds are common, and the supply's \SI{5}{\volt}
+output is never tied to the Arduino's 5~V pin. Changes since Milestone~2: the
+UBEC was removed, the ring data moved to D11, a button was added, and the Arduino
+now takes \SI{12}{\volt} on VIN.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.75\textwidth]{figures/wiring_diagram.png}
+\caption{Wiring diagram of the final station.}
+\label{fig:wiring}
+\end{figure*}
+
+\section{Fabrication and Assembly}
+\label{app:fab}
+
+\begin{figure*}[!t]\centering
+\includegraphics[width=.30\textwidth,height=4.5cm,keepaspectratio]{figures/pictureofbuild2.jpg}\hfill
+\includegraphics[width=.30\textwidth,height=4.5cm,keepaspectratio]{figures/breadboard.jpg}\hfill
+\includegraphics[width=.30\textwidth,height=4.5cm,keepaspectratio]{figures/waterdetection.jpg}
+\caption{Milestone 2 photographs: fabrication, bench wiring, and sensor test.}\label{fig:photos}
+\end{figure*}
+
+The plywood tower was laser cut, assembled, and painted after Milestone~2
+(Fig.~\ref{fig:newphotos}). The structure was designed in SolidWorks, Laser Cut with 1/8" Plywood, and assembled using Wood Glue. The sensor, pump, tubing, and electronics are mounted using slots and fasteners. A cardboard prototype was used first to check
+dimensions and component placement (Fig.~\ref{fig:photos}).
+
+
+\section{Calibration Details}
+\label{app:calib}
+
+The sensor runs in $8\times8$ mode at 15~Hz with the sharpener set to 0. At power-up
+it records the empty plate in every zone; a bottle is present when at least 3 zones
+read \SI{40}{\milli\metre} closer than the plate (6 zones and \SI{80}{\milli\metre} in the December~6 runs). The level is the median of the 4
+deepest of the $3\times3$ centre zones, chosen per bottle, then a 3-frame
+median. The rim reading is updated during the fill. Bottle 2 holds about
+\SI{5.7}{\milli\litre} per mm of height in the body. In the Test B mug experiment we used
+a mounting height $H=\SI{410}{\milli\metre}$, compared the estimated surface
+height $H-d$ with the ruler depth plus an assumed \SI{10}{\milli\metre} mug-base
+offset, and read the depth values as centimetres despite the CSV label
+\texttt{depth\_mm}. These assumptions were not re-checked, because the final system does not use a
+mounting height: it records the empty plate distance in every zone at power-up
+and sets the target relative to each bottle's measured rim.
+
+\begin{table}[!htb]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Test A flow map data (\SI{12}{\volt}, weighed)}\label{tab:flowdata}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+$u$ & 0.3 & 0.4 & 0.5 & 0.6 & 0.7 & 0.8 & 0.9 & 1.0 \\
+\midrule
+$Q$ (mL/s) & 6.84 & 10.58 & 13.39 & 15.54 & 17.22 & 18.52 & 20.16 & 22.28 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Additional Experiments and Milestone Evidence}
+\label{app:extra}
+
+\textbf{Test B: mug sensor characterization (Milestone 3).}
+Figure~\ref{fig:mug} and Table~\ref{tab:mug} show the early mug experiment, which
+used fixed zones chosen in post-processing and a different mounting geometry
+from the final system. We include them as evidence for why zones are selected
+automatically per bottle (Section~\ref{sec:model}). A sample rate of
+\SI{10.1}{\hertz} was measured from the Test B logs (median frame interval
+\SI{99}{\milli\second}), up from \SI{8.5}{\hertz} at Milestone~2.
+
+\begin{figure*}[!t]\centering
+\includegraphics[width=0.92\textwidth,height=9cm,keepaspectratio]{figures/mug_runs123_analysis.png}
+\caption{Water-level characterization from three mug experiments (hardware, no pump): empty-mug spatial maps and selected-zone median surface heights versus ruler-measured water depth. The shaded region is the $\pm$12.7~mm tracking tolerance, not a confidence interval.
+}\label{fig:mug}
+\end{figure*}
+
+\begin{table}[!htb]\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Selected-zone sensing results from the Test B logs (nonempty levels only; hardware). Errors are relative to the assumed ruler depth plus a 10~mm base offset.}\label{tab:mug}
+\begin{tabular}{@{}llrrr@{}}\toprule
+Run & Zone/target & Max med.\ err (mm) & Med.\ s.d.\ (mm) & $\le$12.7 mm? \\\midrule
+1 & 25 / 0 & 2.0 & 6.0 & Yes \\
+1 & 33 / 0 & 7.0 & 11.8 & Yes \\
+2 & 25 / 0 & 14.0 & 24.3 & No \\
+2 & 33 / 0 & 6.0 & 30.2 & Yes \\
+3 & 34 / 0 & 116.0 & 6.8 & No \\
+3 & 34 / 1 & 64.0 & 4.9 & No \\
+\bottomrule\end{tabular}\end{table}
+
+\textbf{Milestone 2 sensor tests.} Figure~\ref{fig:toftests} shows early sensor tests.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\columnwidth]{figures/tof_tests.pdf}
+\caption{Milestone 2 sensor tests: (a) a flat card at three heights and (b) an open bottle with a hand-held sensor.}
+\label{fig:toftests}
+\end{figure}
+
+\textbf{Videos.} Videos of the pump at 70, 80, 90, and 100\% PWM duty cycle and
+of the test system:
+\begin{itemize}
+    \item PWM duty cycle 70\%: \href{https://drive.google.com/file/d/1jzFy7SsnYRyT02OCp5JAoj9rHqlJyZ6h/view?usp=sharing}{[Watch Video]}
+    \item PWM duty cycle 80\%: \href{https://drive.google.com/file/d/1BdeZhfVvHAmPuLOInAY1xvtucE4F3Ggf/view?usp=sharing}{[Watch Video]}
+    \item PWM duty cycle 90\%: \href{https://drive.google.com/file/d/1GzgnXtOVh1SvzeIPcA35ZK5eLZSm_Pjm/view?usp=sharing}{[Watch Video]}
+    \item PWM duty cycle 100\%: \href{https://drive.google.com/file/d/12lNsEJ-El0DgfL3j1dAvqAc1R2B3mcXG/view?usp=sharing}{[Watch Video]}
+    \item Test system: \href{https://drive.google.com/file/d/18WpakS4j8Eww8HMCmEtPbDyHm6jjgSJF/view?usp=sharing}{[Watch Video]}
+\end{itemize}
+The final demonstration video (a live fill of bottle 2 recorded at Demo Day, 37~s) is on
+the project website and can be played or downloaded directly:
+\href{https://ekpark-27.github.io/team4-bottle-fill/files/demo-fill.mp4}{[Watch Video]}.
+
+
+\section{Code and Data}
+\label{app:code}
+
+Milestone~2 code, data, photographs, and videos are in the shared \drivelink{}
+folder. The final firmware \texttt{C\_closed\_loop\_fill.ino} and the Test~C logs
+\texttt{p\_bottle2\_t1.csv}--\texttt{p\_bottle2\_t21.csv} are in the
+\href{https://drive.google.com/drive/folders/1VZjvx0Ru29Lh-ojkoEEaLXn9QH6ljbEa}{C\_closed\_loop\_fill}
+folder, the Test~D sketch \texttt{D\_sensor\_view\_pump.ino} is in the
+\href{https://drive.google.com/drive/folders/1hz7PGkXE8EVtSbPGS2Z-MG3yaecHfORh}{Test~D}
+folder, and the figure script \texttt{make\_poster\_figures.py} is in the
+\href{https://drive.google.com/drive/folders/1IPqLdzWTIOu5zz7fEpnWqGllX9xSs4QC}{poster}
+folder. \tbd{Check these three folders open for course staff, or copy the files into the Attachments folder and keep only that link.}
+
+\end{document}
