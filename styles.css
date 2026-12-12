@@ -430,6 +430,9 @@ body.lb-open { overflow: hidden; }
   .tl-full::after { left: 0; }
 }
 
+.vid { margin: 0; }
+.vid video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; }
+
 /* Final-results additions */
 .stat3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 2px solid var(--fg); margin: 2rem 0 0; }
 .stat3 > div { padding: 1.2rem 1.4rem 0 0; }
