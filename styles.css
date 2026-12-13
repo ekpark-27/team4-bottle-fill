@@ -217,6 +217,8 @@ ul.plain li::marker { color: var(--hi); }
 .crew > div + div { padding-left: 1.6rem; border-left: 1px solid var(--line); }
 .crew h3 { margin: .3rem 0 .6rem; font-size: 1.7rem; }
 .crew p { font-size: .94rem; color: var(--fg2); margin: 0; }
+.crew p.major { color: var(--fg); font-weight: 600; margin-bottom: .5rem; }
+.crew a.li { display: inline-block; margin-top: .8rem; font-size: .94rem; font-weight: 600; }
 .refs { font-size: .9rem; color: var(--fg2); padding-left: 1.3rem; max-width: 78ch; }
 .refs li { margin-bottom: .8rem; overflow-wrap: anywhere; }
 
